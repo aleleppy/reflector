@@ -1095,3 +1095,53 @@ describe("codegen — enum opcional em response não inventa valor", () => {
     expect(content).toMatch(/^\s*this\.unit = build\(\{\s*key: params\?\.data\?\.unit,/m);
   });
 });
+
+describe("codegen — nullable-enum fixture (enum nullable não pode perder o null)", () => {
+  let outputs: Output[] = [];
+  const snapshotDir = path.join(here, "snapshots/nullable-enum");
+
+  beforeAll(async () => {
+    outputs = await runFixture("nullable-enum");
+  });
+
+  const schema = () => outputs.find((o) => o.rel.endsWith(".schema.svelte.ts"))!.content;
+  const classBody = (name: string) => {
+    const content = schema();
+    const start = content.indexOf(`export class ${name} {`);
+    return content.slice(start, content.indexOf("\nexport ", start + 1));
+  };
+
+  it("matches content snapshots for every generated file", async () => {
+    for (const { rel, content } of outputs) {
+      await expect(content).toMatchFileSnapshot(path.join(snapshotDir, rel));
+    }
+  });
+
+  it("request DTO: enum nullable vira BuildedInput<E | null> sempre presente, init null", () => {
+    const dto = classBody("CreateProgramDto");
+
+    expect(dto).toMatch(/\bunit:\s*BuildedInput<ENUM_\w+_UNIT \| null>/);
+    expect(dto).toMatch(/\bkind:\s*BuildedInput<ENUM_\w+_KIND \| null>/);
+    expect(dto).toMatch(/key:\s*params\?\.data\?\.unit \?\? null/);
+    expect(dto).toMatch(/example:\s*null/);
+    expect(dto).toMatch(/nullable:\s*true/);
+  });
+
+  it("request DTO: enum opcional sem nullable continua opcional e sem null", () => {
+    const dto = classBody("CreateProgramDto");
+
+    expect(dto).toMatch(/\bicon\?:\s*BuildedInput<ENUM_\w+_ICON>;/);
+  });
+
+  it("response DTO: enum nullable fica presente com null, não some como opcional", () => {
+    const res = classBody("ProgramRes");
+
+    expect(res).toMatch(/\bunit:\s*BuildedInput<ENUM_\w+_UNIT \| null>/);
+    expect(res).not.toMatch(/if \(params\?\.data\?\.unit !== undefined\)/);
+    expect(res).toMatch(/\bicon\?:\s*BuildedInput<ENUM_\w+_ICON>;/);
+  });
+
+  it("interface: enum nullable aceita null", () => {
+    expect(schema()).toMatch(/\bunit:\s*ENUM_\w+_UNIT \| null/);
+  });
+});

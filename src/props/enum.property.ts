@@ -21,6 +21,7 @@ export class EnumProp {
   enumName: string;
 
   private readonly isRequired: boolean;
+  private readonly isNullable: boolean;
   private readonly example: string;
 
   constructor(params: {
@@ -28,14 +29,16 @@ export class EnumProp {
     enums: string[];
     required: boolean;
     isParam: boolean | undefined;
+    isNullable?: boolean | undefined;
     entityName: string;
     context: CodegenContext;
   }) {
-    const { name, required, isParam, enums, entityName, context } = params;
+    const { name, required, isParam, isNullable, enums, entityName, context } = params;
 
     this.name = name;
     this.isParam = !!isParam;
     this.isRequired = required;
+    this.isNullable = !!isNullable;
 
     this.type = enums.map((e) => `'${e}'`).join(",");
 
@@ -97,13 +100,26 @@ export class EnumProp {
     return claim(tier1) ?? claim(tier2) ?? claim(tier3) ?? tier3;
   }
 
-  classBuild() {
-    const req = this.isRequired ? "" : "?";
+  /**
+   * `nullable: true` no OpenAPI: o campo sempre existe e `null` é valor válido
+   * (limpar o enum). Espelha o `PrimitiveProp`: sem `?`, tipo `| null`, init `null`.
+   */
+  private get nullableSuffix() {
+    return this.isNullable ? " | null" : "";
+  }
 
-    return `${this.name}${req}: BuildedInput<${this.enumName}>`;
+  private get optionalMark() {
+    return this.isRequired || this.isNullable ? "" : "?";
+  }
+
+  classBuild() {
+    return `${this.name}${this.optionalMark}: BuildedInput<${this.enumName}${this.nullableSuffix}>`;
   }
 
   private buildCall(key: string) {
+    if (this.isNullable) {
+      return `build<${this.enumName} | null>({ key: ${key} ?? null, placeholder: '${this.example}', example: null, required: ${this.isRequired}, nullable: true })`;
+    }
     return `build({ key: ${key}, placeholder: '${this.example}', example: '${this.example}', required: ${this.isRequired}})`;
   }
 
@@ -113,7 +129,7 @@ export class EnumProp {
    * enum como se o back tivesse mandado (dado inventado).
    */
   private staysAbsent(mode: SchemaMode) {
-    return mode === "response" && !this.isRequired;
+    return mode === "response" && !this.isRequired && !this.isNullable;
   }
 
   constructorBuild(mode: SchemaMode = "response") {
@@ -125,9 +141,7 @@ export class EnumProp {
   }
 
   interfaceBuild() {
-    const req = this.isRequired ? "" : "?";
-
-    return `${this.name}${req}: ${this.enumName}`;
+    return `${this.name}${this.optionalMark}: ${this.enumName}${this.nullableSuffix}`;
   }
 
   queryBuild() {
@@ -142,7 +156,6 @@ export class EnumProp {
     if (this.staysAbsent(mode)) {
       return `if (data.${this.name} !== undefined) { if (this.${this.name}) this.${this.name}.hydrate(data.${this.name} as never); else this.${this.name} = ${this.buildCall(`data.${this.name}`)} }`;
     }
-    const opt = this.isRequired ? "" : "?";
-    return `if (data.${this.name} !== undefined) this.${this.name}${opt}.hydrate(data.${this.name} as never)`;
+    return `if (data.${this.name} !== undefined) this.${this.name}${this.optionalMark}.hydrate(data.${this.name} as never)`;
   }
 }

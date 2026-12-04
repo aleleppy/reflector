@@ -1,0 +1,51 @@
+{
+  "openapi": "3.0.0",
+  "info": { "title": "nullable-enum", "version": "1.0.0" },
+  "paths": {
+    "/program": {
+      "post": {
+        "operationId": "ProgramController_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateProgramDto" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProgramRes" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateProgramDto": {
+        "type": "object",
+        "required": ["name", "kind"],
+        "properties": {
+          "name": { "type": "string" },
+          "unit": { "type": "string", "enum": ["UNIT", "KG"], "example": "UNIT", "nullable": true },
+          "kind": { "type": "string", "enum": ["FOOD", "CASH"], "example": "FOOD", "nullable": true },
+          "icon": { "type": "string", "enum": ["STAR", "HEART"], "example": "STAR" }
+        }
+      },
+      "ProgramRes": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "unit": { "type": "string", "enum": ["UNIT", "KG"], "example": "UNIT", "nullable": true },
+          "icon": { "type": "string", "enum": ["STAR", "HEART"], "example": "STAR" }
+        }
+      }
+    }
+  }
+}

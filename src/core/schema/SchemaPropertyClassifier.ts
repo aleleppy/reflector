@@ -71,6 +71,7 @@ export class SchemaPropertyClassifier {
           name: key,
           required,
           isParam: undefined,
+          isNullable: value.nullable,
           entityName: schemaName,
           context,
         });
