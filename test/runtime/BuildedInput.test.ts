@@ -251,6 +251,17 @@ describe("validateForm — gate honesto", () => {
     expect(validateForm({ longEnough })).toBe(true);
   });
 
+  it("required + nullable aceita null: o contrato permite, o gate não pode ser mais estrito", () => {
+    const unit = new BuildedInput<string | null>({ example: null, required: true, nullable: true, placeholder: "" });
+    expect(validateForm({ unit })).toBe(true);
+  });
+
+  it("required + nullable ainda rejeita string vazia que não virou null", () => {
+    const unit = new BuildedInput<string | null>({ example: "", required: true, nullable: true, placeholder: "" });
+    unit.value = "";
+    expect(validateForm({ unit })).toBe(false);
+  });
+
   it("ignores non-BuildedInput entries and does NOT mutate the schema", () => {
     const bundle = () => ({});
     const schema = { name: required("ok"), bundle };

@@ -314,6 +314,11 @@ function isNestedDto(v: unknown): v is Record<string, unknown> {
   );
 }
 
+/** `null` num campo `nullable` é valor do contrato, não campo vazio: `required` só exige a chave. */
+function isAcceptedNull(input: BuildedInput<unknown>): boolean {
+  return input.nullable && input.value === null;
+}
+
 function isInputEmpty(input: BuildedInput<unknown>): boolean {
   return (
     input.value === "" || input.value === null || input.value === undefined
@@ -370,6 +375,7 @@ function isEmptyDto(dto: object): boolean {
  * Gate de validação client-side honesto: percorre os campos `BuildedInput` do
  * schema (recursando em DTO aninhado e array de DTOs), chama `touch()` em cada um
  * (acende o erro por-campo no submit) e retorna `true` só se todos forem válidos.
+ * `null` em campo `nullable` é válido mesmo `required` (o contrato aceita null).
  * Campo vazio é inválido quando `required`; caso contrário consulta o `validator`.
  * Sub-DTO opcional inteiramente vazio é pulado (não bloqueia bloco em branco).
  * Sem `throw`, sem `toast`, sem mutar o schema. Tocar todos é de propósito (não
@@ -381,9 +387,9 @@ export function validateForm(schema: object): boolean {
     schema,
     (input) => {
       input.touch();
-      const fieldValid = isInputEmpty(input)
-        ? !input.required
-        : input.validate() === null;
+      const fieldValid =
+        isAcceptedNull(input) ||
+        (isInputEmpty(input) ? !input.required : input.validate() === null);
       if (!fieldValid) valid = false;
     },
     true,
