@@ -101,24 +101,42 @@ export class EnumProp {
   }
 
   /**
-   * `nullable: true` no OpenAPI: o campo sempre existe e `null` é valor válido
-   * (limpar o enum). Espelha o `PrimitiveProp`: sem `?`, tipo `| null`, init `null`.
+   * `nullable` e `required` são ortogonais no OpenAPI: `nullable` só diz que `null` é
+   * valor válido; `required` diz se a chave precisa existir.
+   * - required + nullable: campo sempre presente, `E | null`, init `null`.
+   * - opcional + nullable no response: `campo?: E | null`, some quando ausente.
+   * - opcional + nullable no request: o input sempre existe (é campo de form) e o valor
+   *   carrega os três estados do contrato — `undefined` omite a chave (PATCH não apaga
+   *   o valor gravado), `null` limpa, `E` define.
    */
   private get nullableSuffix() {
     return this.isNullable ? " | null" : "";
   }
 
-  private get optionalMark() {
-    return this.isRequired || this.isNullable ? "" : "?";
+  private isTriState(mode: SchemaMode) {
+    return mode === "request" && this.isNullable && !this.isRequired;
   }
 
-  classBuild() {
-    return `${this.name}${this.optionalMark}: BuildedInput<${this.enumName}${this.nullableSuffix}>`;
+  private valueType(mode: SchemaMode) {
+    return this.isTriState(mode)
+      ? `${this.enumName} | null | undefined`
+      : `${this.enumName}${this.nullableSuffix}`;
   }
 
-  private buildCall(key: string) {
+  private fieldOptionalMark(mode: SchemaMode) {
+    return this.isRequired || this.isTriState(mode) ? "" : "?";
+  }
+
+  classBuild(mode: SchemaMode = "response") {
+    return `${this.name}${this.fieldOptionalMark(mode)}: BuildedInput<${this.valueType(mode)}>`;
+  }
+
+  private buildCall(key: string, mode: SchemaMode) {
+    if (this.isTriState(mode)) {
+      return `build<${this.valueType(mode)}>({ key: ${key}, placeholder: '${this.example}', example: undefined, required: false, nullable: true })`;
+    }
     if (this.isNullable) {
-      return `build<${this.enumName} | null>({ key: ${key} ?? null, placeholder: '${this.example}', example: null, required: ${this.isRequired}, nullable: true })`;
+      return `build<${this.valueType(mode)}>({ key: ${key} ?? null, placeholder: '${this.example}', example: null, required: ${this.isRequired}, nullable: true })`;
     }
     return `build({ key: ${key}, placeholder: '${this.example}', example: '${this.example}', required: ${this.isRequired}})`;
   }
@@ -129,19 +147,27 @@ export class EnumProp {
    * enum como se o back tivesse mandado (dado inventado).
    */
   private staysAbsent(mode: SchemaMode) {
-    return mode === "response" && !this.isRequired && !this.isNullable;
+    return mode === "response" && !this.isRequired;
   }
 
   constructorBuild(mode: SchemaMode = "response") {
     const key = `params?.data?.${this.name}`;
     if (this.staysAbsent(mode)) {
-      return `if (${key} !== undefined) this.${this.name} = ${this.buildCall(key)}`;
+      return `if (${key} !== undefined) this.${this.name} = ${this.buildCall(key, mode)}`;
     }
-    return `this.${this.name} = ${this.buildCall(key)}`;
+    return `this.${this.name} = ${this.buildCall(key, mode)}`;
   }
 
   interfaceBuild() {
-    return `${this.name}${this.optionalMark}: ${this.enumName}${this.nullableSuffix}`;
+    return `${this.name}${this.isRequired ? "" : "?"}: ${this.enumName}${this.nullableSuffix}`;
+  }
+
+  /**
+   * O `reset()` gerado hidrata a partir do `bundle()` de uma instância vazia, e o bundle
+   * omite `undefined` — então um tri-state preenchido nunca voltaria ao pristine sem isto.
+   */
+  resetBuild(mode: SchemaMode): string | null {
+    return this.isTriState(mode) ? `this.${this.name}.value = undefined` : null;
   }
 
   queryBuild() {
@@ -154,8 +180,8 @@ export class EnumProp {
 
   hydrateBuild(mode: SchemaMode = "response") {
     if (this.staysAbsent(mode)) {
-      return `if (data.${this.name} !== undefined) { if (this.${this.name}) this.${this.name}.hydrate(data.${this.name} as never); else this.${this.name} = ${this.buildCall(`data.${this.name}`)} }`;
+      return `if (data.${this.name} !== undefined) { if (this.${this.name}) this.${this.name}.hydrate(data.${this.name} as never); else this.${this.name} = ${this.buildCall(`data.${this.name}`, mode)} }`;
     }
-    return `if (data.${this.name} !== undefined) this.${this.name}${this.optionalMark}.hydrate(data.${this.name} as never)`;
+    return `if (data.${this.name} !== undefined) this.${this.name}${this.fieldOptionalMark(mode)}.hydrate(data.${this.name} as never)`;
   }
 }

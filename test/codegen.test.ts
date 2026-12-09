@@ -1117,14 +1117,29 @@ describe("codegen — nullable-enum fixture (enum nullable não pode perder o nu
     }
   });
 
-  it("request DTO: enum nullable vira BuildedInput<E | null> sempre presente, init null", () => {
+  it("request DTO: enum required + nullable fica sempre presente, init null", () => {
     const dto = classBody("CreateProgramDto");
 
-    expect(dto).toMatch(/\bunit:\s*BuildedInput<ENUM_\w+_UNIT \| null>/);
-    expect(dto).toMatch(/\bkind:\s*BuildedInput<ENUM_\w+_KIND \| null>/);
-    expect(dto).toMatch(/key:\s*params\?\.data\?\.unit \?\? null/);
-    expect(dto).toMatch(/example:\s*null/);
+    expect(dto).toMatch(/\bkind:\s*BuildedInput<ENUM_\w+_KIND \| null>;/);
+    expect(dto).toMatch(/key:\s*params\?\.data\?\.kind \?\? null/);
     expect(dto).toMatch(/nullable:\s*true/);
+  });
+
+  it("request DTO: enum opcional + nullable é tri-state (undefined omite, null limpa)", () => {
+    const dto = classBody("CreateProgramDto");
+
+    expect(dto).toMatch(/\bunit:\s*BuildedInput<ENUM_\w+_UNIT \| null \| undefined>;/);
+    expect(dto).toMatch(/key:\s*params\?\.data\?\.unit,/);
+    expect(dto).not.toMatch(/params\?\.data\?\.unit \?\? null/);
+    expect(dto).toMatch(/example:\s*undefined/);
+  });
+
+  it("request DTO: reset() devolve o tri-state ao pristine (undefined)", () => {
+    const dto = classBody("CreateProgramDto");
+    const reset = dto.slice(dto.indexOf("reset(): void {"));
+
+    expect(reset).toMatch(/this\.unit\.value = undefined;/);
+    expect(reset).not.toMatch(/this\.kind\.value = undefined/);
   });
 
   it("request DTO: enum opcional sem nullable continua opcional e sem null", () => {
@@ -1133,15 +1148,16 @@ describe("codegen — nullable-enum fixture (enum nullable não pode perder o nu
     expect(dto).toMatch(/\bicon\?:\s*BuildedInput<ENUM_\w+_ICON>;/);
   });
 
-  it("response DTO: enum nullable fica presente com null, não some como opcional", () => {
+  it("response DTO: enum opcional + nullable fica opcional, aceita null e some quando ausente", () => {
     const res = classBody("ProgramRes");
 
-    expect(res).toMatch(/\bunit:\s*BuildedInput<ENUM_\w+_UNIT \| null>/);
-    expect(res).not.toMatch(/if \(params\?\.data\?\.unit !== undefined\)/);
+    expect(res).toMatch(/\bunit\?:\s*BuildedInput<ENUM_\w+_UNIT \| null>;/);
+    expect(res).toMatch(/if \(params\?\.data\?\.unit !== undefined\)/);
     expect(res).toMatch(/\bicon\?:\s*BuildedInput<ENUM_\w+_ICON>;/);
   });
 
-  it("interface: enum nullable aceita null", () => {
-    expect(schema()).toMatch(/\bunit:\s*ENUM_\w+_UNIT \| null/);
+  it("interface: nullable aceita null sem perder a opcionalidade", () => {
+    expect(schema()).toMatch(/\bunit\?:\s*ENUM_\w+_UNIT \| null;/);
+    expect(schema()).toMatch(/\bkind:\s*ENUM_\w+_KIND \| null;/);
   });
 });

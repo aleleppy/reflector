@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.2]
+
+### Fixed
+- 2.10.1 made every nullable enum always present, so an optional nullable enum in a
+  request DTO bundled `null` when untouched and wiped the stored value on PATCH.
+  `nullable` and `required` are now independent:
+  - required + nullable: unchanged (`BuildedInput<E | null>`, init `null`).
+  - optional + nullable, response: `campo?: BuildedInput<E | null>`, absent stays absent.
+  - optional + nullable, request: `BuildedInput<E | null | undefined>`, always built,
+    init `undefined`. `undefined` omits the key, `null` clears, `E` sets.
+  - Interfaces keep the `?` for optional nullable fields (`campo?: E | null`).
+- The generated `reset()` now restores tri-state enums to `undefined`. It used to
+  hydrate from the empty bundle, which omits `undefined`, so they never reset.
+
+### Note for consumers
+- Optional nullable enums in request DTOs lose the `?`: drop `?.` and `delete`.
+  To clear one, assign `null`. To leave it out of the payload, assign `undefined`.
+
 ## [2.10.1]
 
 ### Fixed

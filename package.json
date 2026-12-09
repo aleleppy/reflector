@@ -1,6 +1,6 @@
 {
   "name": "svelte-reflector",
-  "version": "2.10.1",
+  "version": "2.10.2",
   "description": "Reflects types from openAPI schemas",
   "repository": {
     "type": "git",
