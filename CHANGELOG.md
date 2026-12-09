@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.1]
+
+### Fixed
+- `EnumProp` now honors `nullable: true`. A nullable enum is generated like a
+  nullable primitive: always present, `BuildedInput<E | null>`, initialized with
+  `?? null`, `nullable: true`, interface typed `E | null`, and it no longer
+  disappears from response DTOs when absent from `required`.
+- `validateForm` accepts `null` on a `required` + `nullable` input. `required`
+  only demands the key; `null` is a valid contract value there.
+
+### Note for consumers
+- After regenerating, nullable enum fields lose the `?` and gain `| null`.
+  Code that assigned `null` through a cast can drop it; code that treated the
+  field as possibly `undefined` should handle `null` instead.
+
 ## [2.10.0]
 
 ### Changed
