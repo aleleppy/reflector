@@ -111,3 +111,30 @@ describe("bundleInputs — gate de sub-DTO opcional (_optionalDtos)", () => {
     expect(out).toEqual({ id: "1" });
   });
 });
+
+describe("bundleInputs — enum opcional + nullable (tri-state)", () => {
+  const triState = () =>
+    new BuildedInput<"URBAN" | "RURAL" | null | undefined>({
+      key: undefined,
+      example: undefined,
+      placeholder: undefined,
+      required: false,
+      nullable: true,
+    });
+
+  it("omite a chave quando ninguém tocou no campo (PATCH não apaga o valor gravado)", () => {
+    expect(bundleInputs({ zone: triState() })).not.toHaveProperty("zone");
+  });
+
+  it("manda null quando o campo é limpo de propósito", () => {
+    const zone = triState();
+    zone.value = null;
+    expect(bundleInputs({ zone })).toEqual({ zone: null });
+  });
+
+  it("manda o valor quando definido", () => {
+    const zone = triState();
+    zone.value = "RURAL";
+    expect(bundleInputs({ zone })).toEqual({ zone: "RURAL" });
+  });
+});

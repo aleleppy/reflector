@@ -72,7 +72,7 @@ export class SchemaClassRenderer {
 
     enumProps.forEach((prop) => {
       constructorThis.push(prop.constructorBuild(mode));
-      keys.push(prop.classBuild());
+      keys.push(prop.classBuild(mode));
       bundleParams.push(prop.bundleBuild());
     });
 
@@ -93,13 +93,18 @@ export class SchemaClassRenderer {
     enumProps.forEach((p) => hydrateLines.push(p.hydrateBuild(mode)));
     unionProps.forEach((p) => hydrateLines.push(p.hydrateBuild()));
 
+    const resetLines = enumProps
+      .map((p) => p.resetBuild(mode))
+      .filter((line): line is string => line !== null);
+
     const hydrateCode = `
       hydrate(data: Partial<${name}Interface>): void {
         ${hydrateLines.join(";\n")}
       }
 
       reset(): void {
-        this.hydrate(new ${name}({ empty: true }).bundle() as Partial<${name}Interface>);
+        this.hydrate(new ${name}({ empty: true }).bundle() as Partial<${name}Interface>);${resetLines.map((l) => `
+        ${l};`).join("")}
         untouchForm(this);
       }
     `;

@@ -18,12 +18,12 @@ const isEmpty = PUBLIC_ENVIRONMENT !== "DEV";
 
 export interface ProgramResInterface {
   id: string;
-  unit: ENUM_PROGRAM_ENTITY_UNIT | null;
+  unit?: ENUM_PROGRAM_ENTITY_UNIT | null;
   icon?: ENUM_PROGRAM_ENTITY_ICON;
 }
 export class ProgramRes {
   id: BuildedInput<string>;
-  unit: BuildedInput<ENUM_PROGRAM_ENTITY_UNIT | null>;
+  unit?: BuildedInput<ENUM_PROGRAM_ENTITY_UNIT | null>;
   icon?: BuildedInput<ENUM_PROGRAM_ENTITY_ICON>;
 
   constructor(params?: {
@@ -37,13 +37,14 @@ export class ProgramRes {
       required: true,
       validator: validateInputs.emptyString,
     });
-    this.unit = build<ENUM_PROGRAM_ENTITY_UNIT | null>({
-      key: params?.data?.unit ?? null,
-      placeholder: "UNIT",
-      example: null,
-      required: false,
-      nullable: true,
-    });
+    if (params?.data?.unit !== undefined)
+      this.unit = build<ENUM_PROGRAM_ENTITY_UNIT | null>({
+        key: params?.data?.unit ?? null,
+        placeholder: "UNIT",
+        example: null,
+        required: false,
+        nullable: true,
+      });
     if (params?.data?.icon !== undefined)
       this.icon = build({
         key: params?.data?.icon,
@@ -55,7 +56,17 @@ export class ProgramRes {
 
   hydrate(data: Partial<ProgramResInterface>): void {
     if (data.id !== undefined) this.id.hydrate(data.id as never);
-    if (data.unit !== undefined) this.unit.hydrate(data.unit as never);
+    if (data.unit !== undefined) {
+      if (this.unit) this.unit.hydrate(data.unit as never);
+      else
+        this.unit = build<ENUM_PROGRAM_ENTITY_UNIT | null>({
+          key: data.unit ?? null,
+          placeholder: "UNIT",
+          example: null,
+          required: false,
+          nullable: true,
+        });
+    }
     if (data.icon !== undefined) {
       if (this.icon) this.icon.hydrate(data.icon as never);
       else
@@ -86,13 +97,13 @@ export class ProgramRes {
 
 export interface CreateProgramDtoInterface {
   name: string;
-  unit: ENUM_CREATE_PROGRAM_UNIT | null;
+  unit?: ENUM_CREATE_PROGRAM_UNIT | null;
   kind: ENUM_CREATE_PROGRAM_KIND | null;
   icon?: ENUM_CREATE_PROGRAM_ICON;
 }
 export class CreateProgramDto {
   name: BuildedInput<string>;
-  unit: BuildedInput<ENUM_CREATE_PROGRAM_UNIT | null>;
+  unit: BuildedInput<ENUM_CREATE_PROGRAM_UNIT | null | undefined>;
   kind: BuildedInput<ENUM_CREATE_PROGRAM_KIND | null>;
   icon?: BuildedInput<ENUM_CREATE_PROGRAM_ICON>;
 
@@ -107,10 +118,10 @@ export class CreateProgramDto {
       required: true,
       validator: validateInputs.emptyString,
     });
-    this.unit = build<ENUM_CREATE_PROGRAM_UNIT | null>({
-      key: params?.data?.unit ?? null,
+    this.unit = build<ENUM_CREATE_PROGRAM_UNIT | null | undefined>({
+      key: params?.data?.unit,
       placeholder: "UNIT",
-      example: null,
+      example: undefined,
       required: false,
       nullable: true,
     });
@@ -142,6 +153,7 @@ export class CreateProgramDto {
         empty: true,
       }).bundle() as Partial<CreateProgramDtoInterface>,
     );
+    this.unit.value = undefined;
     untouchForm(this);
   }
 
